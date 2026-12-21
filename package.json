@@ -1,0 +1,17 @@
+{
+  "name": "vinfast-omnichannel-backend",
+  "version": "1.0.0",
+  "description": "Backend Node.js + Express + Socket.IO + SQLite cho he thong VinFast Showroom & Omnichannel CRM",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "socket.io": "^4.8.1",
+    "sql.js": "^1.12.0"
+  }
+}
