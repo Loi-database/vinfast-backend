@@ -43,6 +43,15 @@ function formatMoney(n) {
   return new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' VNĐ';
 }
 
+const EXTRA_CAR_ALIASES = [
+  { keys: ['mpv 7', 'mpv7', 'vf mpv'], name: 'VinFast MPV 7', segment: 'MPV 7 Chỗ', price: 819000000, range: '450 km', power: '150 kW', engine: 'dien' },
+  { keys: ['limo green', 'limogreen'], name: 'VinFast Limo Green', segment: 'MPV Dịch vụ 7 Chỗ', price: 749000000, range: '450 km', power: '150 kW', engine: 'dien' },
+  { keys: ['minio green', 'minio'], name: 'VinFast Minio Green', segment: 'Mini City Car', price: 269000000, range: '170 km', power: '20 kW', engine: 'dien' },
+  { keys: ['herio green', 'herio'], name: 'VinFast Herio Green', segment: 'SUV Dịch vụ Hạng A', price: 499000000, range: '326 km', power: '100 kW', engine: 'dien' },
+  { keys: ['nerio green', 'nerio'], name: 'VinFast Nerio Green', segment: 'SUV Dịch vụ Hạng C', price: 668000000, range: '318 km', power: '110 kW', engine: 'dien' },
+  { keys: ['e34', 'vf e34'], name: 'VinFast VF e34', segment: 'SUV Hạng C', price: 710000000, range: '318 km', power: '110 kW', engine: 'dien' }
+];
+
 function analyzeBotMessage(text) {
   const lower = String(text || '').toLowerCase();
   const cars = db.all('SELECT * FROM cars');
@@ -59,6 +68,16 @@ function analyzeBotMessage(text) {
       phone: phoneMatch ? phoneMatch[1] : null,
       handover: false,
       reply: `🚗 <strong>${matchedCar.name}</strong> (${matchedCar.segment}):<br>• Giá niêm yết: <strong>${formatMoney(matchedCar.price)}</strong><br>• Tầm hoạt động / Công suất: ${matchedCar.range_km} · ${matchedCar.power}<br>• ${matchedCar.engine === 'dien' ? 'Miễn 100% lệ phí trước bạ!' : 'Hỗ trợ trả góp lãi suất ưu đãi.'}`
+    };
+  }
+  const matchedExtra = EXTRA_CAR_ALIASES.find(e => e.keys.some(k => lower.includes(k)));
+  if (matchedExtra) {
+    return {
+      intent: 'CAR_INFO',
+      car: matchedExtra.name,
+      phone: phoneMatch ? phoneMatch[1] : null,
+      handover: false,
+      reply: `🚗 <strong>${matchedExtra.name}</strong> (${matchedExtra.segment}):<br>• Giá tham khảo: <strong>${formatMoney(matchedExtra.price)}</strong><br>• Tầm hoạt động / Công suất: ${matchedExtra.range} · ${matchedExtra.power}<br>• Tư vấn viên sẽ gửi báo giá lăn bánh &amp; ưu đãi mới nhất cho anh/chị ngay ạ!`
     };
   }
   for (const item of KNOWLEDGE_BASE) {
@@ -109,10 +128,11 @@ function upsertConversationAndStitch({ name, phone, channel = 'web', channelLabe
       ]);
     }
 
-    const newScore = Math.min(100, (conv.score || 60) + scoreBoost);
+    const newScore = Math.min(100, (conv.score || 15) + scoreBoost);
+    const nextCar = car || conv.car || '';
     db.run(
       'UPDATE conversations SET channel_label=?, last_msg=?, last_time=?, unread=unread+1, score=?, car=?, tags=?, external_sender_id=COALESCE(NULLIF(?,""), external_sender_id) WHERE id=?',
-      [label, last || conv.last_msg, time, newScore, car || conv.car, JSON.stringify(tags), externalSenderId, conv.id]
+      [label, last || conv.last_msg, time, newScore, nextCar, JSON.stringify(tags), externalSenderId, conv.id]
     );
     return db.get('SELECT * FROM conversations WHERE id=?', [conv.id]);
   }
@@ -129,10 +149,10 @@ function upsertConversationAndStitch({ name, phone, channel = 'web', channelLabe
       time,
       1,
       JSON.stringify(tags),
-      65 + scoreBoost,
+      Math.min(100, 10 + scoreBoost),
       1,
-      `Khách tương tác từ ${channelLabel}.`,
-      car || 'VinFast VF 6 Plus',
+      '',
+      car || '',
       'sale@vinfast.vn',
       'Trần Thị Bích',
       externalSenderId
@@ -141,17 +161,21 @@ function upsertConversationAndStitch({ name, phone, channel = 'web', channelLabe
   return db.get('SELECT * FROM conversations WHERE id=?', [res.lastInsertRowid]);
 }
 
-function handleIncomingChannelMessage(io, { name, phone, channel, channelLabel, text, externalSenderId = '', useBot = true }) {
+function handleIncomingChannelMessage(io, { name, phone, channel, channelLabel, text, car = '', externalSenderId = '', useBot = true }) {
   const analysis = analyzeBotMessage(text);
   const effectivePhone = analysis.phone || phone || '';
+  const detectedCar = analysis.car || car || '';
+  const boost = detectedCar ? 15 : (analysis.intent !== 'HANDOVER' ? 10 : 5);
+  const autoTag = detectedCar ? `Quan tâm ${detectedCar.replace('VinFast ', '')}` : '';
   const conv = upsertConversationAndStitch({
     name,
     phone: effectivePhone,
     channel,
     channelLabel,
-    car: analysis.car || '',
+    car: detectedCar,
     last: text,
-    scoreBoost: 5,
+    scoreBoost: boost,
+    tag: autoTag,
     externalSenderId
   });
 
