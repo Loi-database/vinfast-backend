@@ -40,7 +40,7 @@ module.exports = function createApiRouter(io) {
       'INSERT INTO customer_accounts (name, email, phone, pass, address, active) VALUES (?,?,?,?,?,1)',
       [name, email, phone, pass, address]
     );
-    omni.upsertConversationAndStitch({ name, phone, channel: 'web', channelLabel: 'Web Account', last: 'Đăng ký tài khoản mới', scoreBoost: 10, tag: 'Thành viên mới' });
+    omni.upsertConversationAndStitch({ name, phone, channel: 'web', channelLabel: 'Web Account', last: 'Đăng ký tài khoản mới', scoreBoost: 5, tag: 'Thành viên mới' });
     broadcast('NEW_CUSTOMER');
     res.json({ user: { id: r.lastInsertRowid, name, email, phone, address, active: true } });
   });
@@ -73,13 +73,18 @@ module.exports = function createApiRouter(io) {
     const conv = db.get('SELECT * FROM conversations WHERE id=?', [id]);
     if (!conv) return res.status(404).json({ error: 'Not found' });
 
-    const { unread, botActive, note, assigneeEmail, assigneeName, systemLog } = req.body;
+    const { unread, botActive, note, car, tags, score, assigneeEmail, assigneeName, systemLog } = req.body;
+    const nextTags = tags !== undefined ? JSON.stringify(Array.isArray(tags) ? tags : []) : conv.tags;
+    const nextScore = score !== undefined ? Math.max(0, Math.min(100, parseInt(score) || 0)) : conv.score;
     db.run(
-      'UPDATE conversations SET unread=?, bot_active=?, note=?, assignee_email=?, assignee_name=? WHERE id=?',
+      'UPDATE conversations SET unread=?, bot_active=?, note=?, car=?, tags=?, score=?, assignee_email=?, assignee_name=? WHERE id=?',
       [
         unread !== undefined ? unread : conv.unread,
         botActive !== undefined ? (botActive ? 1 : 0) : conv.bot_active,
         note !== undefined ? note : conv.note,
+        car !== undefined ? car : conv.car,
+        nextTags,
+        nextScore,
         assigneeEmail !== undefined ? assigneeEmail : conv.assignee_email,
         assigneeName !== undefined ? assigneeName : conv.assignee_name,
         id
@@ -132,8 +137,59 @@ module.exports = function createApiRouter(io) {
   });
 
   router.put('/bookings/:id', (req, res) => {
-    db.run('UPDATE bookings SET status=? WHERE id=?', [req.body.status, parseInt(req.params.id)]);
+    const id = parseInt(req.params.id);
+    const b = db.get('SELECT * FROM bookings WHERE id=?', [id]);
+    if (!b) return res.status(404).json({ error: 'Not found' });
+    const { status, demoPlate, driverName, note } = req.body;
+    db.run(
+      'UPDATE bookings SET status=?, demo_plate=?, driver_name=?, note=? WHERE id=?',
+      [
+        status !== undefined ? status : b.status,
+        demoPlate !== undefined ? demoPlate : (b.demo_plate || ''),
+        driverName !== undefined ? driverName : (b.driver_name || ''),
+        note !== undefined ? note : (b.note || ''),
+        id
+      ]
+    );
     broadcast('BOOKING_UPDATE');
+    res.json({ ok: true });
+  });
+
+  // ================= ĐỘI XE DEMO LÁI THỬ =================
+  router.post('/demo-fleet', (req, res) => {
+    const { carName, plate, color, battery = 95, odo = 0, location = 'Showroom chính', status = 'Sẵn sàng' } = req.body;
+    if (!carName || !plate) return res.status(400).json({ error: 'Thiếu tên xe hoặc biển số' });
+    db.run(
+      'INSERT INTO demo_fleet (car_name, plate, color, battery, odo, location, status) VALUES (?,?,?,?,?,?,?)',
+      [carName, plate, color || 'Trắng Ngọc', parseInt(battery) || 95, parseInt(odo) || 0, location, status]
+    );
+    broadcast('FLEET_UPDATE');
+    res.json({ ok: true });
+  });
+
+  router.put('/demo-fleet/:id', (req, res) => {
+    const id = parseInt(req.params.id);
+    const f = db.get('SELECT * FROM demo_fleet WHERE id=?', [id]);
+    if (!f) return res.status(404).json({ error: 'Not found' });
+    const { battery, odo, location, status } = req.body;
+    db.run(
+      'UPDATE demo_fleet SET battery=?, odo=?, location=?, status=? WHERE id=?',
+      [
+        battery !== undefined ? Math.max(0, Math.min(100, parseInt(battery) || 0)) : f.battery,
+        odo !== undefined ? Math.max(0, parseInt(odo) || 0) : f.odo,
+        location !== undefined ? location : f.location,
+        status !== undefined ? status : f.status,
+        id
+      ]
+    );
+    broadcast('FLEET_UPDATE');
+    res.json({ ok: true });
+  });
+
+  router.delete('/demo-fleet/:id', (req, res) => {
+    const id = parseInt(req.params.id);
+    db.run('DELETE FROM demo_fleet WHERE id=?', [id]);
+    broadcast('FLEET_UPDATE');
     res.json({ ok: true });
   });
 
@@ -154,7 +210,19 @@ module.exports = function createApiRouter(io) {
   });
 
   router.put('/orders/:id', (req, res) => {
-    db.run('UPDATE orders SET status=? WHERE id=?', [parseInt(req.body.status), parseInt(req.params.id)]);
+    const id = parseInt(req.params.id);
+    const o = db.get('SELECT * FROM orders WHERE id=?', [id]);
+    if (!o) return res.status(404).json({ error: 'Not found' });
+    const { status, vinCode, pdiStatus } = req.body;
+    db.run(
+      'UPDATE orders SET status=?, vin_code=?, pdi_status=? WHERE id=?',
+      [
+        status !== undefined ? parseInt(status) : o.status,
+        vinCode !== undefined ? vinCode : (o.vin_code || ''),
+        pdiStatus !== undefined ? pdiStatus : (o.pdi_status || 'Chờ kiểm tra PDI'),
+        id
+      ]
+    );
     broadcast('ORDER_UPDATE');
     res.json({ ok: true });
   });

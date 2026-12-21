@@ -6,7 +6,7 @@ module.exports = function createWebhookRouter(io) {
 
   // 1. WEB CHAT (Từ Widget trên Website Khách hàng)
   router.post('/web', (req, res) => {
-    const { name, phone, text, useBot = true } = req.body;
+    const { name, phone, text, car = '', useBot = true } = req.body;
     if (!text) return res.status(400).json({ error: 'Missing text' });
     const result = omni.handleIncomingChannelMessage(io, {
       name: name || 'Khách Web',
@@ -14,6 +14,7 @@ module.exports = function createWebhookRouter(io) {
       channel: 'web',
       channelLabel: 'Web Chat',
       text,
+      car,
       useBot
     });
     res.json({ ok: true, convId: result.conv.id, botReply: result.botReply });
