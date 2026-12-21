@@ -185,7 +185,16 @@ module.exports = function createApiRouter(io) {
     const u = db.get('SELECT active FROM customer_accounts WHERE id=?', [id]);
     if (!u) return res.status(404).json({ error: 'Not found' });
     db.run('UPDATE customer_accounts SET active=? WHERE id=?', [u.active ? 0 : 1, id]);
-    broadcast('CUST_UPDATE');
+    broadcast('CUST_UPDATE', { customerId: id });
+    res.json({ ok: true });
+  });
+
+  router.delete('/customers/:id', (req, res) => {
+    const id = parseInt(req.params.id);
+    const u = db.get('SELECT id FROM customer_accounts WHERE id=?', [id]);
+    if (!u) return res.status(404).json({ error: 'Not found' });
+    db.run('DELETE FROM customer_accounts WHERE id=?', [id]);
+    broadcast('CUST_UPDATE', { customerId: id, deleted: true });
     res.json({ ok: true });
   });
 
