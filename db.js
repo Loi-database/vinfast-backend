@@ -91,16 +91,51 @@ function seedInitialData() {
     db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', m);
   }
 
-  db.run('INSERT INTO bookings (id, booking_date, time_slot, car, service_type, location, customer_name, phone, note, status) VALUES (?,?,?,?,?,?,?,?,?,?)', [101, '2026-12-22', '10:00 - 11:00', 'VinFast VF 6 Plus', 'Lái thử xe', 'Tại Showroom', 'Trần Hoàng', '0901234567', 'Chuẩn bị bảng tính trả góp 50%', 'Đã xác nhận']);
-  db.run('INSERT INTO bookings (id, booking_date, time_slot, car, service_type, location, customer_name, phone, note, status) VALUES (?,?,?,?,?,?,?,?,?,?)', [102, '2026-12-23', '14:00 - 15:00', 'VinFast VF 5 Plus', 'Bàn giao xe', 'Tại nhà', 'Lê Thị Mai', '0912345678', 'Giao xe tận nhà Q.7', 'Đang chuẩn bị']);
+  db.run('INSERT INTO bookings (id, booking_date, time_slot, car, service_type, location, customer_name, phone, note, status, demo_plate, driver_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [101, '2026-12-22', '10:00 - 11:00', 'VinFast VF 6 Plus', 'Lái thử xe', 'Tại Showroom', 'Trần Hoàng', '0901234567', 'Chuẩn bị bảng tính trả góp 50%', 'Đã xác nhận', '51K-886.06', 'Lê Văn Hùng']);
+  db.run('INSERT INTO bookings (id, booking_date, time_slot, car, service_type, location, customer_name, phone, note, status, demo_plate, driver_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [102, '2026-12-23', '14:00 - 15:00', 'VinFast VF 5 Plus', 'Bàn giao xe', 'Tại nhà', 'Lê Thị Mai', '0912345678', 'Giao xe tận nhà Q.7', 'Đang chuẩn bị', 'Xe giao mới', 'Lê Văn Hùng']);
 
-  db.run('INSERT INTO orders (id, code, customer_id, name, phone, address, car, color, method, deposit, car_price, note, order_date, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [1001, 'DH-1001', 2, 'Lê Thị Mai', '0912345678', 'Quận 1, TP.HCM', 'VinFast VF 5 Plus', 'Đỏ', 'banking', 15000000, 529000000, 'Chuyển khoản QR', '20/12/2026 09:20', 2]);
-  db.run('INSERT INTO orders (id, code, customer_id, name, phone, address, car, color, method, deposit, car_price, note, order_date, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [1002, 'DH-1002', 1, 'Trần Hoàng', '0901234567', 'Quận 7, TP.HCM', 'VinFast VF 6 Plus', 'Trắng', 'tragop', 15000000, 749000000, 'Trả góp 50% · 60 tháng', '21/12/2026 08:30', 0]);
+  const fleet = [
+    [1, 'VinFast VF 3', '51K-303.18', 'Vàng Nóc Trắng', 92, 840, 'Showroom chính', 'Sẵn sàng'],
+    [2, 'VinFast VF 5 Plus', '51K-552.09', 'Xanh Dương', 85, 1650, 'Showroom chính', 'Sẵn sàng'],
+    [3, 'VinFast VF 6 Plus', '51K-886.06', 'Trắng Ngọc', 78, 2140, 'Khu lái thử Q.7', 'Đã gán lịch'],
+    [4, 'VinFast VF 7 Plus', '51K-779.12', 'Xám Xi Măng', 42, 3100, 'Trạm sạc V-Green', 'Đang sạc'],
+    [5, 'VinFast VF 8 Plus', '51K-888.68', 'Đen Jet Black', 96, 1920, 'Showroom chính', 'Sẵn sàng'],
+    [6, 'VinFast VF 9 Plus', '51K-999.09', 'Xanh Lục Bảo', 88, 1450, 'Showroom chính', 'Sẵn sàng']
+  ];
+  for (const f of fleet) {
+    db.run('INSERT INTO demo_fleet (id, car_name, plate, color, battery, odo, location, status) VALUES (?,?,?,?,?,?,?,?)', f);
+  }
+
+  db.run('INSERT INTO orders (id, code, customer_id, name, phone, address, car, color, method, deposit, car_price, note, order_date, status, vin_code, pdi_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [1001, 'DH-1001', 2, 'Lê Thị Mai', '0912345678', 'Quận 1, TP.HCM', 'VinFast VF 5 Plus', 'Đỏ', 'banking', 15000000, 529000000, 'Chuyển khoản QR', '20/12/2026 09:20', 2, 'RLNVF5P26ST001928', 'Đã bàn giao']);
+  db.run('INSERT INTO orders (id, code, customer_id, name, phone, address, car, color, method, deposit, car_price, note, order_date, status, vin_code, pdi_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [1002, 'DH-1002', 1, 'Trần Hoàng', '0901234567', 'Quận 7, TP.HCM', 'VinFast VF 6 Plus', 'Trắng', 'tragop', 15000000, 749000000, 'Trả góp 50% · 60 tháng', '21/12/2026 08:30', 0, '', 'Chờ kiểm tra PDI']);
 
   db.run('INSERT INTO tickets (id, name, phone, req_type, topic, content, created_time, status) VALUES (?,?,?,?,?,?,?,?)', [1, 'Nguyễn Văn An', '0944029414', 'Hỗ trợ kỹ thuật', 'Tư vấn chính sách thuê Pin', 'Mình đi khoảng 2.000km/tháng nên chọn gói nào?', '21/12/2026 08:15', 1]);
   db.run('INSERT INTO tickets (id, name, phone, req_type, topic, content, created_time, status) VALUES (?,?,?,?,?,?,?,?)', [2, 'Trần Hoàng', '0901234567', 'Tư vấn mua xe', 'VinFast VF 6 Plus', 'Cần tư vấn lắp trụ sạc tại nhà chung cư', '21/12/2026 09:00', 0]);
 
   saveDb();
+}
+
+function ensureColumn(table, column, alterSql) {
+  const cols = all(`PRAGMA table_info(${table})`).map(c => c.name);
+  if (!cols.includes(column)) {
+    db.run(alterSql);
+  }
+}
+
+function seedDemoFleetIfEmpty() {
+  const cnt = get('SELECT COUNT(*) AS cnt FROM demo_fleet');
+  if (cnt && cnt.cnt > 0) return;
+  const fleet = [
+    [1, 'VinFast VF 3', '51K-303.18', 'Vàng Nóc Trắng', 92, 840, 'Showroom chính', 'Sẵn sàng'],
+    [2, 'VinFast VF 5 Plus', '51K-552.09', 'Xanh Dương', 85, 1650, 'Showroom chính', 'Sẵn sàng'],
+    [3, 'VinFast VF 6 Plus', '51K-886.06', 'Trắng Ngọc', 78, 2140, 'Khu lái thử Q.7', 'Đã gán lịch'],
+    [4, 'VinFast VF 7 Plus', '51K-779.12', 'Xám Xi Măng', 42, 3100, 'Trạm sạc V-Green', 'Đang sạc'],
+    [5, 'VinFast VF 8 Plus', '51K-888.68', 'Đen Jet Black', 96, 1920, 'Showroom chính', 'Sẵn sàng'],
+    [6, 'VinFast VF 9 Plus', '51K-999.09', 'Xanh Lục Bảo', 88, 1450, 'Showroom chính', 'Sẵn sàng']
+  ];
+  for (const f of fleet) {
+    db.run('INSERT INTO demo_fleet (id, car_name, plate, color, battery, odo, location, status) VALUES (?,?,?,?,?,?,?,?)', f);
+  }
 }
 
 async function initDb() {
@@ -114,7 +149,12 @@ async function initDb() {
   }
   const schema = fs.readFileSync(SCHEMA_FILE, 'utf8');
   db.exec(schema);
+  ensureColumn('bookings', 'demo_plate', "ALTER TABLE bookings ADD COLUMN demo_plate TEXT DEFAULT ''");
+  ensureColumn('bookings', 'driver_name', "ALTER TABLE bookings ADD COLUMN driver_name TEXT DEFAULT ''");
+  ensureColumn('orders', 'vin_code', "ALTER TABLE orders ADD COLUMN vin_code TEXT DEFAULT ''");
+  ensureColumn('orders', 'pdi_status', "ALTER TABLE orders ADD COLUMN pdi_status TEXT DEFAULT 'Chờ kiểm tra PDI'");
   seedInitialData();
+  seedDemoFleetIfEmpty();
   return db;
 }
 
@@ -157,7 +197,13 @@ function getFullState() {
   const bookings = all('SELECT * FROM bookings ORDER BY id DESC').map(b => ({
     id: b.id, date: b.booking_date, slot: b.time_slot, car: b.car,
     type: b.service_type, location: b.location, name: b.customer_name,
-    phone: b.phone, note: b.note, status: b.status
+    phone: b.phone, note: b.note, status: b.status,
+    demoPlate: b.demo_plate || '', driverName: b.driver_name || ''
+  }));
+
+  const demoFleet = all('SELECT * FROM demo_fleet ORDER BY id ASC').map(f => ({
+    id: f.id, carName: f.car_name, plate: f.plate, color: f.color,
+    battery: f.battery, odo: f.odo, location: f.location, status: f.status
   }));
 
   const orders = all('SELECT * FROM orders ORDER BY id DESC').map(o => ({
@@ -165,7 +211,8 @@ function getFullState() {
     name: o.name, phone: o.phone, address: o.address,
     car: o.car, color: o.color, method: o.method,
     deposit: o.deposit, carPrice: o.car_price, note: o.note,
-    date: o.order_date, status: o.status
+    date: o.order_date, status: o.status,
+    vinCode: o.vin_code || '', pdiStatus: o.pdi_status || 'Chờ kiểm tra PDI'
   }));
 
   const tickets = all('SELECT * FROM tickets ORDER BY id DESC').map(t => ({
@@ -173,7 +220,7 @@ function getFullState() {
     topic: t.topic, content: t.content, time: t.created_time, status: t.status
   }));
 
-  return { cars, customerAccounts, staffAccounts, conversations, messagesByConv, bookings, orders, tickets };
+  return { cars, customerAccounts, staffAccounts, conversations, messagesByConv, bookings, demoFleet, orders, tickets };
 }
 
 module.exports = { initDb, all, get, run, saveDb, getFullState };

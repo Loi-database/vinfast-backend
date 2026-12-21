@@ -80,7 +80,20 @@ CREATE TABLE IF NOT EXISTS bookings (
   customer_name TEXT NOT NULL,
   phone TEXT NOT NULL,
   note TEXT,
-  status TEXT NOT NULL DEFAULT 'Chờ xác nhận'
+  status TEXT NOT NULL DEFAULT 'Chờ xác nhận',
+  demo_plate TEXT DEFAULT '',
+  driver_name TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS demo_fleet (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  car_name TEXT NOT NULL,
+  plate TEXT NOT NULL,
+  color TEXT NOT NULL,
+  battery INTEGER NOT NULL DEFAULT 90,
+  odo INTEGER NOT NULL DEFAULT 1200,
+  location TEXT NOT NULL DEFAULT 'Showroom chính',
+  status TEXT NOT NULL DEFAULT 'Sẵn sàng'
 );
 
 CREATE TABLE IF NOT EXISTS orders (
@@ -97,7 +110,9 @@ CREATE TABLE IF NOT EXISTS orders (
   car_price INTEGER NOT NULL,
   note TEXT,
   order_date TEXT NOT NULL,
-  status INTEGER NOT NULL DEFAULT 0 -- 0: Chờ xác nhận, 1: Đang xử lý, 2: Hoàn thành, 3: Đã hủy
+  status INTEGER NOT NULL DEFAULT 0, -- 0: Chờ xác nhận, 1: Đang xử lý, 2: Hoàn thành, 3: Đã hủy
+  vin_code TEXT DEFAULT '',
+  pdi_status TEXT DEFAULT 'Chờ kiểm tra PDI'
 );
 
 CREATE TABLE IF NOT EXISTS tickets (
