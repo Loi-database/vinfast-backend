@@ -36,6 +36,11 @@ async function bootstrap() {
   app.use('/api', createApiRouter(io));
   app.use('/webhook', createWebhookRouter(io));
 
+  app.use((err, req, res, next) => {
+    console.error('API Error:', err);
+    res.status(500).json({ error: err.message || 'Internal Server Error' });
+  });
+
   const frontendDir = path.join(__dirname, '..', 'VinFast_Web_KhoaLuan');
   if (fs.existsSync(frontendDir)) {
     app.use(express.static(frontendDir));
