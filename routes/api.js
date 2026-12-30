@@ -112,6 +112,9 @@ module.exports = function createApiRouter(io) {
     await db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', [conv.id, senderType, content, t]);
     if (senderType === 'out') {
       await db.run('UPDATE conversations SET last_msg=?, last_time=?, bot_active=0 WHERE id=?', [content, t, conv.id]);
+      if (conv.external_sender_id && (conv.channel === 'fb' || (conv.channel_label || '').includes('Fanpage'))) {
+        await omni.sendFacebookMessage(conv.external_sender_id, content);
+      }
     }
     broadcast('NEW_STAFF_MSG', { convId: conv.id, phone: conv.phone });
     res.json({ ok: true });

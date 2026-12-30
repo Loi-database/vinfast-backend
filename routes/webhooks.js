@@ -38,14 +38,16 @@ module.exports = function createWebhookRouter(io) {
     if (body.object === 'page' && Array.isArray(body.entry)) {
       for (const entry of body.entry) {
         for (const event of (entry.messaging || [])) {
-          if (event.message && event.message.text) {
+          if (event.message && event.message.text && !event.message.is_echo) {
+            const psid = event.sender?.id || '';
+            const senderName = event.sender?.name || await omni.fetchFacebookProfileName(psid);
             await omni.handleIncomingChannelMessage(io, {
-              name: event.sender?.name || 'Khách Facebook',
+              name: senderName,
               phone: event.sender?.phone || '',
               channel: 'fb',
               channelLabel: 'Fanpage',
               text: event.message.text,
-              externalSenderId: event.sender?.id || ''
+              externalSenderId: psid
             });
           }
         }
