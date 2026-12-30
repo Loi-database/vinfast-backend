@@ -3,12 +3,13 @@ const omni = require('../services/omnichannel');
 
 module.exports = function createWebhookRouter(io) {
   const router = express.Router();
+  const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
   // 1. WEB CHAT (Từ Widget trên Website Khách hàng)
-  router.post('/web', (req, res) => {
+  router.post('/web', wrap(async (req, res) => {
     const { name, phone, text, car = '', useBot = true } = req.body;
     if (!text) return res.status(400).json({ error: 'Missing text' });
-    const result = omni.handleIncomingChannelMessage(io, {
+    const result = await omni.handleIncomingChannelMessage(io, {
       name: name || 'Khách Web',
       phone: phone || '0901234567',
       channel: 'web',
@@ -18,7 +19,7 @@ module.exports = function createWebhookRouter(io) {
       useBot
     });
     res.json({ ok: true, convId: result.conv.id, botReply: result.botReply });
-  });
+  }));
 
   // 2. FACEBOOK MESSENGER WEBHOOK (Chuẩn Meta Developers)
   router.get('/facebook', (req, res) => {
@@ -32,13 +33,13 @@ module.exports = function createWebhookRouter(io) {
     return res.sendStatus(403);
   });
 
-  router.post('/facebook', (req, res) => {
+  router.post('/facebook', wrap(async (req, res) => {
     const body = req.body;
     if (body.object === 'page' && Array.isArray(body.entry)) {
       for (const entry of body.entry) {
         for (const event of (entry.messaging || [])) {
           if (event.message && event.message.text) {
-            omni.handleIncomingChannelMessage(io, {
+            await omni.handleIncomingChannelMessage(io, {
               name: event.sender?.name || 'Khách Facebook',
               phone: event.sender?.phone || '',
               channel: 'fb',
@@ -51,9 +52,8 @@ module.exports = function createWebhookRouter(io) {
       }
       return res.status(200).send('EVENT_RECEIVED');
     }
-    // Hỗ trợ payload test đơn giản
     if (body.text) {
-      const r = omni.handleIncomingChannelMessage(io, {
+      const r = await omni.handleIncomingChannelMessage(io, {
         name: body.name || 'Khách Facebook',
         phone: body.phone || '',
         channel: 'fb',
@@ -63,14 +63,14 @@ module.exports = function createWebhookRouter(io) {
       return res.json({ ok: true, convId: r.conv.id });
     }
     res.sendStatus(400);
-  });
+  }));
 
   // 3. ZALO OA WEBHOOK
-  router.post('/zalo', (req, res) => {
+  router.post('/zalo', wrap(async (req, res) => {
     const body = req.body;
     const text = body?.message?.text || body?.text;
     if (!text) return res.status(400).json({ error: 'Missing text' });
-    const r = omni.handleIncomingChannelMessage(io, {
+    const r = await omni.handleIncomingChannelMessage(io, {
       name: body?.sender?.name || body?.name || 'Khách Zalo OA',
       phone: body?.phone || '',
       channel: 'zalo',
@@ -79,14 +79,14 @@ module.exports = function createWebhookRouter(io) {
       externalSenderId: body?.sender?.id || ''
     });
     res.json({ ok: true, convId: r.conv.id, botReply: r.botReply });
-  });
+  }));
 
   // 4. SÀN TMĐT (SHOPEE / LAZADA / TIKTOK SHOP)
-  router.post('/shopee', (req, res) => {
+  router.post('/shopee', wrap(async (req, res) => {
     const { buyerName, phone, text, shopOrderSn } = req.body;
     if (!text) return res.status(400).json({ error: 'Missing text' });
     const content = shopOrderSn ? `[Đơn sàn ${shopOrderSn}] ${text}` : text;
-    const r = omni.handleIncomingChannelMessage(io, {
+    const r = await omni.handleIncomingChannelMessage(io, {
       name: buyerName || 'Khách Sàn TMĐT',
       phone: phone || '',
       channel: 'shop',
@@ -94,14 +94,14 @@ module.exports = function createWebhookRouter(io) {
       text: content
     });
     res.json({ ok: true, convId: r.conv.id, botReply: r.botReply });
-  });
+  }));
 
   // 5. TELEGRAM BOT WEBHOOK (Test tin nhắn thật từ điện thoại)
-  router.post('/telegram', (req, res) => {
+  router.post('/telegram', wrap(async (req, res) => {
     const msg = req.body?.message;
     if (!msg || !msg.text) return res.sendStatus(200);
     const fullName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || 'Khách Telegram';
-    omni.handleIncomingChannelMessage(io, {
+    await omni.handleIncomingChannelMessage(io, {
       name: fullName,
       phone: '',
       channel: 'zalo',
@@ -110,7 +110,7 @@ module.exports = function createWebhookRouter(io) {
       externalSenderId: String(msg.chat?.id || '')
     });
     res.sendStatus(200);
-  });
+  }));
 
   return router;
 };
