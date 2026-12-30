@@ -161,6 +161,56 @@ async function upsertConversationAndStitch({ name, phone, channel = 'web', chann
   return await db.get('SELECT * FROM conversations WHERE id=?', [res.lastInsertRowid]);
 }
 
+function stripHtmlForMessenger(html) {
+  return String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .trim();
+}
+
+async function fetchFacebookProfileName(psid) {
+  const token = process.env.FB_PAGE_ACCESS_TOKEN;
+  if (!token || !psid) return psid ? `Khách FB (${String(psid).slice(-4)})` : 'Khách Facebook';
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(psid)}?fields=first_name,last_name,name&access_token=${encodeURIComponent(token)}`);
+    if (!res.ok) return `Khách FB (${String(psid).slice(-4)})`;
+    const data = await res.json();
+    const full = data.name || [data.last_name, data.first_name].filter(Boolean).join(' ');
+    return full || `Khách FB (${String(psid).slice(-4)})`;
+  } catch (err) {
+    return `Khách FB (${String(psid).slice(-4)})`;
+  }
+}
+
+async function sendFacebookMessage(recipientId, text) {
+  const token = process.env.FB_PAGE_ACCESS_TOKEN;
+  if (!token || !recipientId || !text) return { sent: false, skipped: true };
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/me/messages?access_token=${encodeURIComponent(token)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        recipient: { id: String(recipientId) },
+        messaging_type: 'RESPONSE',
+        message: { text: stripHtmlForMessenger(text) }
+      })
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.error('Facebook Send API error:', res.status, errText);
+      return { sent: false, status: res.status, error: errText };
+    }
+    return { sent: true };
+  } catch (err) {
+    console.error('Facebook Send API exception:', err.message);
+    return { sent: false, error: err.message };
+  }
+}
+
 async function handleIncomingChannelMessage(io, { name, phone, channel, channelLabel, text, car = '', externalSenderId = '', useBot = true }) {
   const analysis = await analyzeBotMessage(text);
   const effectivePhone = analysis.phone || phone || '';
@@ -186,11 +236,14 @@ async function handleIncomingChannelMessage(io, { name, phone, channel, channelL
   if (useBot && conv.bot_active) {
     botReply = analysis.reply;
     await db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', [conv.id, 'bot', botReply, t]);
-    const cleanLast = botReply.replace(/<[^>]*>/g, '').slice(0, 60) + '...';
+    const cleanLast = stripHtmlForMessenger(botReply).slice(0, 60) + '...';
     const nextBot = analysis.handover ? 0 : 1;
     await db.run('UPDATE conversations SET last_msg=?, bot_active=? WHERE id=?', [cleanLast, nextBot, conv.id]);
     if (analysis.handover) {
       await db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', [conv.id, 'system', '🔄 Đã chuyển tiếp sang Hộp thư hợp nhất (CRM)', t]);
+    }
+    if (conv.external_sender_id && (channel === 'fb' || conv.channel === 'fb' || (conv.channel_label || '').includes('Fanpage'))) {
+      await sendFacebookMessage(conv.external_sender_id, botReply);
     }
   }
 
@@ -207,5 +260,7 @@ module.exports = {
   formatMoney,
   analyzeBotMessage,
   upsertConversationAndStitch,
-  handleIncomingChannelMessage
+  handleIncomingChannelMessage,
+  fetchFacebookProfileName,
+  sendFacebookMessage
 };
