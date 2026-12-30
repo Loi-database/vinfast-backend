@@ -7,7 +7,7 @@ const KNOWLEDGE_BASE = [
   },
   {
     keys: ['bảo hành', 'cứu hộ', 'bảo dưỡng'],
-    reply: '🛡️ <strong>Bảo hành 10 Năm:</strong><br>• Bảo hành xe &amp; pin lên tới 10 năm hoặc 200.000 km.<br>• Cứu hộ 24/7 &amp; Mobile Service tận nhà.'
+    reply: '🛡️ <strong>Bảo hành 10 Năm:</strong><br>• Bảo hành xe &amp; pin lên tới 10 năm hoặc 200.000 km.<br>• Cứu hộ 24/7 &amp; Mobile Service sửa chữa lưu động tận nhà.'
   },
   {
     keys: ['trạm sạc', 'v-green', 'sạc'],
@@ -52,9 +52,9 @@ const EXTRA_CAR_ALIASES = [
   { keys: ['e34', 'vf e34'], name: 'VinFast VF e34', segment: 'SUV Hạng C', price: 710000000, range: '318 km', power: '110 kW', engine: 'dien' }
 ];
 
-function analyzeBotMessage(text) {
+async function analyzeBotMessage(text) {
   const lower = String(text || '').toLowerCase();
-  const cars = db.all('SELECT * FROM cars');
+  const cars = await db.all('SELECT * FROM cars');
   const matchedCar = cars.find(c => {
     const short = c.name.toLowerCase().replace('vinfast ', '');
     return lower.includes(short) || lower.includes(short.replace(/\s+/g, ''));
@@ -103,9 +103,9 @@ function analyzeBotMessage(text) {
   };
 }
 
-function upsertConversationAndStitch({ name, phone, channel = 'web', channelLabel = 'Web Chat', car = '', last = '', scoreBoost = 5, tag = '', externalSenderId = '' }) {
+async function upsertConversationAndStitch({ name, phone, channel = 'web', channelLabel = 'Web Chat', car = '', last = '', scoreBoost = 5, tag = '', externalSenderId = '' }) {
   const clean = normalizePhone(phone);
-  const allConvs = db.all('SELECT * FROM conversations');
+  const allConvs = await db.all('SELECT * FROM conversations');
   let conv = null;
 
   if (clean) {
@@ -123,22 +123,22 @@ function upsertConversationAndStitch({ name, phone, channel = 'web', channelLabe
     if (tag && !tags.includes(tag)) tags.unshift(tag);
     if (conv.channel !== channel && !tags.includes('Đã gộp kênh')) {
       tags.push('Đã gộp kênh');
-      db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', [
+      await db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', [
         conv.id, 'system', `🔗 Identity Stitching: Tự động gộp tin nhắn từ ${channelLabel} qua SĐT ${phone}`, time
       ]);
     }
 
     const newScore = Math.min(100, (conv.score || 15) + scoreBoost);
     const nextCar = car || conv.car || '';
-    db.run(
-      'UPDATE conversations SET channel_label=?, last_msg=?, last_time=?, unread=unread+1, score=?, car=?, tags=?, external_sender_id=COALESCE(NULLIF(?,""), external_sender_id) WHERE id=?',
+    await db.run(
+      "UPDATE conversations SET channel_label=?, last_msg=?, last_time=?, unread=unread+1, score=?, car=?, tags=?, external_sender_id=COALESCE(NULLIF(?,''), external_sender_id) WHERE id=?",
       [label, last || conv.last_msg, time, newScore, nextCar, JSON.stringify(tags), externalSenderId, conv.id]
     );
-    return db.get('SELECT * FROM conversations WHERE id=?', [conv.id]);
+    return await db.get('SELECT * FROM conversations WHERE id=?', [conv.id]);
   }
 
   const tags = [tag || 'Khách mới'];
-  const res = db.run(
+  const res = await db.run(
     'INSERT INTO conversations (name, phone, channel, channel_label, last_msg, last_time, unread, tags, score, bot_active, note, car, assignee_email, assignee_name, external_sender_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [
       name || 'Khách hàng',
@@ -158,16 +158,16 @@ function upsertConversationAndStitch({ name, phone, channel = 'web', channelLabe
       externalSenderId
     ]
   );
-  return db.get('SELECT * FROM conversations WHERE id=?', [res.lastInsertRowid]);
+  return await db.get('SELECT * FROM conversations WHERE id=?', [res.lastInsertRowid]);
 }
 
-function handleIncomingChannelMessage(io, { name, phone, channel, channelLabel, text, car = '', externalSenderId = '', useBot = true }) {
-  const analysis = analyzeBotMessage(text);
+async function handleIncomingChannelMessage(io, { name, phone, channel, channelLabel, text, car = '', externalSenderId = '', useBot = true }) {
+  const analysis = await analyzeBotMessage(text);
   const effectivePhone = analysis.phone || phone || '';
   const detectedCar = analysis.car || car || '';
   const boost = detectedCar ? 15 : (analysis.intent !== 'HANDOVER' ? 10 : 5);
   const autoTag = detectedCar ? `Quan tâm ${detectedCar.replace('VinFast ', '')}` : '';
-  const conv = upsertConversationAndStitch({
+  const conv = await upsertConversationAndStitch({
     name,
     phone: effectivePhone,
     channel,
@@ -180,17 +180,17 @@ function handleIncomingChannelMessage(io, { name, phone, channel, channelLabel, 
   });
 
   const t = nowTime();
-  db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', [conv.id, 'in', text, t]);
+  await db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', [conv.id, 'in', text, t]);
 
   let botReply = null;
   if (useBot && conv.bot_active) {
     botReply = analysis.reply;
-    db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', [conv.id, 'bot', botReply, t]);
+    await db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', [conv.id, 'bot', botReply, t]);
     const cleanLast = botReply.replace(/<[^>]*>/g, '').slice(0, 60) + '...';
     const nextBot = analysis.handover ? 0 : 1;
-    db.run('UPDATE conversations SET last_msg=?, bot_active=? WHERE id=?', [cleanLast, nextBot, conv.id]);
+    await db.run('UPDATE conversations SET last_msg=?, bot_active=? WHERE id=?', [cleanLast, nextBot, conv.id]);
     if (analysis.handover) {
-      db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', [conv.id, 'system', '🔄 Đã chuyển tiếp sang Hộp thư hợp nhất (CRM)', t]);
+      await db.run('INSERT INTO messages (conversation_id, sender_type, content, msg_time) VALUES (?,?,?,?)', [conv.id, 'system', '🔄 Đã chuyển tiếp sang Hộp thư hợp nhất (CRM)', t]);
     }
   }
 
